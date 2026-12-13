@@ -1,0 +1,2 @@
+# Interface files can contain private keys.
+awge-tools: non-standard-dir-perm 0700 != 0755 [etc/awge/]

@@ -1,3 +1,9 @@
+awge-tools (1.0.0-1) unstable; urgency=medium
+
+  * Install awge and awge-quick for the AWGE v2 kernel interface.
+
+ -- pppwaw <pppwaw@users.noreply.github.com>  Sun, 13 Dec 2026 09:43:00 +0000
+
 amneziawg (1.0.20210914-1ubuntu2) jammy; urgency=medium
 
   * Add better DEP8 tests (LP: #1952102):

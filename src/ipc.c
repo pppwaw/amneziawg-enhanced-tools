@@ -3,6 +3,7 @@
  * Copyright (C) 2015-2020 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <errno.h>
@@ -88,11 +89,27 @@ int ipc_get_device(struct wgdevice **dev, const char *iface)
 
 int ipc_set_device(struct wgdevice *dev)
 {
+	struct wgpeer *peer;
+	unsigned int count = 0;
+	int ret;
+
+	/* Validate before setconf can clear the current peer. syncconf may remove it first. */
+	for_each_wgpeer(dev, peer) {
+		if (!(peer->flags & WGPEER_REMOVE_ME) && ++count > 1) {
+			ret = -EEXIST;
+			goto out;
+		}
+	}
 #ifdef IPC_SUPPORTS_KERNEL_INTERFACE
-	if (userspace_has_wireguard_interface(dev->name))
-		return userspace_set_device(dev);
-	return kernel_set_device(dev);
-#else
-	return userspace_set_device(dev);
+	if (!userspace_has_wireguard_interface(dev->name))
+		ret = kernel_set_device(dev);
+	else
 #endif
+		ret = userspace_set_device(dev);
+out:
+	if (ret == -EEXIST)
+		fprintf(stderr, "AWGE supports one peer per interface.\n");
+	else if (ret)
+		perror("Unable to modify interface");
+	return ret;
 }

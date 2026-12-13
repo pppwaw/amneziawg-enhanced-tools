@@ -1,5 +1,12 @@
 #!/bin/bash
 set -e
 
-[[ $(head -c 32 /dev/zero | base64 | wg pubkey) == "L+V9o0fNYkMVKNqsX7spBzD/9oSvxM/C7ZCZX1jLO3Q=" ]]
-[[ $(wg genpsk) != "$(wg genpsk)" ]]
+[[ $(head -c 32 /dev/zero | base64 | awge pubkey) == "L+V9o0fNYkMVKNqsX7spBzD/9oSvxM/C7ZCZX1jLO3Q=" ]]
+[[ $(awge genpsk) != "$(awge genpsk)" ]]
+
+a="$(awge genkey | awge pubkey)"
+b="$(awge genkey | awge pubkey)"
+if output=$(awge set invalid-test peer "$a" peer "$b" 2>&1); then
+    exit 1
+fi
+[[ $output == *"one peer per interface"* ]]

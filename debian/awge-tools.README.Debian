@@ -1,0 +1,4 @@
+AWGE v2 needs the awge kernel module on both endpoints.
+Install awge-dkms and matching kernel headers before creating a link.
+Store configuration files in /etc/awge/ with mode 0600. Use awge-quick
+up awge0 or enable awge-quick@awge0.service to load awge0.conf.

@@ -16,6 +16,7 @@ ip1() { pretty 1 "ip $*"; ip -n $netns1 "$@"; }
 ip2() { pretty 2 "ip $*"; ip -n $netns2 "$@"; }
 
 cleanup() {
+	local rc=$?
 	set +e
 	exec 2>/dev/null
 	ip0 link del dev wg0
@@ -26,7 +27,7 @@ cleanup() {
 	pp ip netns del $netns1
 	pp ip netns del $netns2
 	pp ip netns del $netns0
-	exit
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -37,19 +38,19 @@ pp ip netns add $netns0
 pp ip netns add $netns1
 pp ip netns add $netns2
 ip0 link set up dev lo
-ip0 link add dev wg0 type wireguard
+ip0 link add dev wg0 type awge
 ip0 link set wg0 netns $netns1
-ip0 link add dev wg0 type wireguard
+ip0 link add dev wg0 type awge
 ip0 link set wg0 netns $netns2
 ip1 addr add 192.168.241.1/24 dev wg0
 ip2 addr add 192.168.241.2/24 dev wg0
-key1="$(pp wg genkey)"
-key2="$(pp wg genkey)"
-pub1="$(pp wg pubkey <<<"$key1")"
-pub2="$(pp wg pubkey <<<"$key2")"
-n1 wg set wg0 private-key <(echo "$key1") listen-port 1 peer "$pub2" allowed-ips 192.168.241.2/32
-n2 wg set wg0 private-key <(echo "$key2") listen-port 2 peer "$pub1" allowed-ips 192.168.241.1/32
+key1="$(pp awge genkey)"
+key2="$(pp awge genkey)"
+pub1="$(pp awge pubkey <<<"$key1")"
+pub2="$(pp awge pubkey <<<"$key2")"
+n1 awge set wg0 private-key <(echo "$key1") listen-port 1 peer "$pub2" allowed-ips 192.168.241.2/32
+n2 awge set wg0 private-key <(echo "$key2") listen-port 2 peer "$pub1" allowed-ips 192.168.241.1/32
 ip1 link set up dev wg0
 ip2 link set up dev wg0
-n2 wg set wg0 peer "$pub1" endpoint 127.0.0.1:1
+n2 awge set wg0 peer "$pub1" endpoint 127.0.0.1:1
 n2 ping -c 10 -f -W 1 192.168.241.1

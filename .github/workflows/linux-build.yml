@@ -19,8 +19,8 @@ jobs:
         cd src &&
         make &&
         mkdir build &&
-        cp wg ./build/awg &&
-        cp wg-quick/linux.bash ./build/awg-quick
+        cp wg ./build/awge &&
+        cp wg-quick/linux.bash ./build/awge-quick
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -43,8 +43,8 @@ jobs:
         cd src &&
         make &&
         mkdir build &&
-        cp wg ./build/awg &&
-        cp wg-quick/linux.bash ./build/awg-quick
+        cp wg ./build/awge &&
+        cp wg-quick/linux.bash ./build/awge-quick
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4

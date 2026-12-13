@@ -140,12 +140,7 @@ int setconf_main(int argc, const char *argv[])
 			goto cleanup;
 	}
 
-	if (ipc_set_device(device) != 0) {
-		perror("Unable to modify interface");
-		goto cleanup;
-	}
-
-	ret = 0;
+	ret = ipc_set_device(device) != 0;
 
 cleanup:
 	if (config_input)

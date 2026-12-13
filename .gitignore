@@ -23,3 +23,8 @@ arm64/
 .cache
 compile_commands.json
 .vscode/
+/debian/files
+/debian/.debhelper/
+/debian/*.debhelper*
+/debian/*.substvars
+/debian/awge-tools/

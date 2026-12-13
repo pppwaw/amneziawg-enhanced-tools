@@ -3,24 +3,24 @@
 set -e
 set -o pipefail
 
-LEFT_NS="left_ns"
+LEFT_NS="left_ns_$$"
 LEFT_GW="10.0.5.1/24"
 LEFT_PORT=3001
 LEFT_INT="10.0.1.1/24"
-WG_LEFT_INTERFACE="wg_left"
-WG_LEFT_INTERFACE_CONF="/etc/wireguard/${WG_LEFT_INTERFACE}.conf"
+WG_LEFT_INTERFACE="left$$"
+WG_LEFT_INTERFACE_CONF="/etc/awge/${WG_LEFT_INTERFACE}.conf"
 
-RIGHT_NS="right_ns"
+RIGHT_NS="right_ns_$$"
 RIGHT_GW="10.0.5.2/24"
 RIGHT_PORT=3002
 RIGHT_INT="10.0.1.2/24"
-WG_RIGHT_INTERFACE="wg_right"
-WG_RIGHT_INTERFACE_CONF="/etc/wireguard/${WG_RIGHT_INTERFACE}.conf"
+WG_RIGHT_INTERFACE="right$$"
+WG_RIGHT_INTERFACE_CONF="/etc/awge/${WG_RIGHT_INTERFACE}.conf"
 
 cleanup() {
     if [ $? -ne 0 ]; then
         echo "Some test failed, here is some debugging"
-        dmesg -T | grep wireguard
+        dmesg -T | grep awge || true
     fi
     rm -f "${WG_LEFT_INTERFACE_CONF}" "${WG_RIGHT_INTERFACE_CONF}"
     ip netns delete "${LEFT_NS}" &>/dev/null
@@ -33,14 +33,15 @@ trap cleanup EXIT
 setup() {
     umask 0077
     echo "Generating keys"
-    LEFT_PRIVKEY="$(wg genkey)"
-    RIGHT_PRIVKEY="$(wg genkey)"
-    LEFT_PUBKEY="$(wg pubkey <<<"${LEFT_PRIVKEY}")"
-    RIGHT_PUBKEY="$(wg pubkey <<<"${RIGHT_PRIVKEY}")"
+    LEFT_PRIVKEY="$(awge genkey)"
+    RIGHT_PRIVKEY="$(awge genkey)"
+    LEFT_PUBKEY="$(awge pubkey <<<"${LEFT_PRIVKEY}")"
+    RIGHT_PUBKEY="$(awge pubkey <<<"${RIGHT_PRIVKEY}")"
 
-    echo "Generating wireguard config"
+    echo "Generating awge config"
     cat > "${WG_LEFT_INTERFACE_CONF}" <<-EOF
 		[Interface]
+		S4 = 8
 		ListenPort = ${LEFT_PORT}
 		PrivateKey = ${LEFT_PRIVKEY}
 		Address = ${LEFT_GW}
@@ -53,6 +54,7 @@ setup() {
 
     cat > "${WG_RIGHT_INTERFACE_CONF}" <<-EOF
 		[Interface]
+		S4 = 8
 		ListenPort = ${RIGHT_PORT}
 		PrivateKey = ${RIGHT_PRIVKEY}
 		Address = ${RIGHT_GW}
@@ -82,19 +84,11 @@ setup() {
     ip -n "${RIGHT_NS}" addr add "${RIGHT_INT}" dev p2
     ip -n "${RIGHT_NS}" link set p2 up
 
-    echo "Bringing up LEFT wireguard interface in namespace ${LEFT_NS}"
-    ip netns exec "${LEFT_NS}" wg-quick up "${WG_LEFT_INTERFACE}"
+    echo "Bringing up LEFT awge interface in namespace ${LEFT_NS}"
+    ip netns exec "${LEFT_NS}" awge-quick up "${WG_LEFT_INTERFACE}"
 
-    echo "Bringing up RIGHT wireguard interface in namespace ${RIGHT_NS}"
-    ip netns exec "${RIGHT_NS}" wg-quick up "${WG_RIGHT_INTERFACE}"
-}
-
-show_config() {
-    echo "${LEFT_NS} namespace:"
-    ip netns exec "${LEFT_NS}" wg showconf "${WG_LEFT_INTERFACE}"
-    echo
-    echo "${RIGHT_NS} namespace:"
-    ip netns exec "${RIGHT_NS}" wg showconf "${WG_RIGHT_INTERFACE}"
+    echo "Bringing up RIGHT awge interface in namespace ${RIGHT_NS}"
+    ip netns exec "${RIGHT_NS}" awge-quick up "${WG_RIGHT_INTERFACE}"
 }
 
 test_stats() {
@@ -104,7 +98,7 @@ test_stats() {
     # by now, we MUST have "transfer" and "last handshake"
     for ns in "${LEFT_NS}" "${RIGHT_NS}"; do
         echo "Namespace ${ns}"
-        output=$(ip netns exec "${ns}" wg show)
+        output=$(ip netns exec "${ns}" awge show)
         echo "${output}" | grep -E "latest handshake:" || {
             ret=$?
             echo "Missing \"latest handshake\" from stats in namespace ${ns}"
@@ -130,24 +124,22 @@ test_gw_ping() {
     ip netns exec "${RIGHT_NS}" ping -W 2 -c 1 "${LEFT_GW%%/*}" || return $?
 }
 
-test_wireguard_ping() {
-    echo "Pinging right wireguard IP from ${LEFT_NS} namespace"
+test_awge_ping() {
+    echo "Pinging right awge IP from ${LEFT_NS} namespace"
     ip netns exec "${LEFT_NS}" ping -W 2 -c 1 "${RIGHT_INT%%/*}" || return $?
     echo
-    echo "Pinging left wireguard IP from ${RIGHT_NS} namesapce"
+    echo "Pinging left awge IP from ${RIGHT_NS} namespace"
     ip netns exec "${RIGHT_NS}" ping -W 2 -c 1 "${LEFT_INT%%/*}" || return $?
 }
 
 
 echo "Setting things up"
-setup || {
-    echo "Failed vpn test setup"
-    exit 1
-}
+setup
 
 echo
-echo "This is the config"
-show_config
+for ns in "$LEFT_NS" "$RIGHT_NS"; do
+    ip -n "$ns" -o link show type awge | grep -q 'mtu 1408 '
+done
 
 echo
 echo "Testing gateway ping"
@@ -157,9 +149,9 @@ test_gw_ping || {
 }
 
 echo
-echo "Testing wireguard interface ping"
-test_wireguard_ping || {
-    echo "Failed wireguard interface ping"
+echo "Testing awge interface ping"
+test_awge_ping || {
+    echo "Failed awge interface ping"
     exit 1
 }
 
@@ -169,3 +161,9 @@ test_stats || {
     echo "Failed to verify vpn stats"
     exit 1
 }
+
+ip netns exec "$LEFT_NS" awge-quick down "$WG_LEFT_INTERFACE"
+ip netns exec "$RIGHT_NS" awge-quick down "$WG_RIGHT_INTERFACE"
+for ns in "$LEFT_NS" "$RIGHT_NS"; do
+    [[ -z $(ip -n "$ns" link show type awge) ]]
+done

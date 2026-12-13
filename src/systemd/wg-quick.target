@@ -1,2 +1,2 @@
 [Unit]
-Description=WireGuard Tunnels via wg-quick(8)
+Description=AWGE Tunnels via awge-quick(8)
