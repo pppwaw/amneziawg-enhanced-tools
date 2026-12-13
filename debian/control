@@ -23,4 +23,4 @@ Recommends:
 Suggests: openresolv | resolvconf,
 Description: configuration tools for AmneziaWG Enhanced tunnels
  Provides awge and awge-quick to configure single-peer Linux AWGE
- interfaces carrying IPv4, IPv6 and unicast MPLS.
+ interfaces carrying L3 packets. AllowedIPs is used for routing only.

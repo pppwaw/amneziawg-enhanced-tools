@@ -153,15 +153,13 @@ and may be omitted. This option adds an additional layer of symmetric-key
 cryptography to be mixed into the already existing public-key cryptography,
 for post-quantum resistance.
 .IP \(bu
-AllowedIPs \(em a comma-separated list of IPv4 or IPv6 source prefixes allowed
-for incoming IP packets. The catch-all
-\fI0.0.0.0/0\fP may be specified for matching all IPv4 addresses, and
-\fI::/0\fP may be specified for matching all IPv6 addresses. May be specified
-multiple times.
-Linux routes select the outbound interface and its
-sole peer. The awge-quick utility also uses these prefixes to install routes
-unless Table is off. MPLS packets use the kernel label table and do not
-undergo this IP source check. Enable MPLS input only for trusted peers.
+AllowedIPs \(em a comma-separated list of IPv4 or IPv6 route prefixes.
+May be specified multiple times. Unless Table is off,
+.BR awge-quick (8)
+uses these prefixes to install routes. Linux routes select the outgoing
+interface and its sole peer. The AWGE kernel module accepts any inner
+protocol and source address from the authenticated peer, even when this
+list is empty. Use host firewall rules to restrict incoming traffic.
 .IP \(bu
 Endpoint \(em an endpoint IP or hostname, followed by a colon, and then a
 port number. This endpoint will be updated automatically to the most recent

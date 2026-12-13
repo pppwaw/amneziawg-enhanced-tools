@@ -1,3 +1,9 @@
+awge-tools (1.0.0-2) unstable; urgency=medium
+
+  * Document generic L3 transport and the routing-only role of AllowedIPs.
+
+ -- pppwaw <pppwaw@users.noreply.github.com>  Sun, 13 Dec 2026 14:14:00 +0000
+
 awge-tools (1.0.0-1) unstable; urgency=medium
 
   * Install awge and awge-quick for the AWGE v2 kernel interface.

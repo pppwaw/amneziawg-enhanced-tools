@@ -1,6 +1,6 @@
 # AmneziaWG Enhanced · Linux 配置工具
 
-`awge` 管理密钥、peer 和隧道参数，`awge-quick` 管理接口、地址、MTU 和路由。配套的 [AWGE 内核模块](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module) 在同一条加密链路上传输 IPv4、IPv6 和单播 MPLS。每条链路只允许一个 peer。
+`awge` 管理密钥、peer 和隧道参数，`awge-quick` 管理接口、地址、MTU 和路由。配套的 [AWGE 内核模块](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module) 按 Linux 协议号传输三层报文，包括 IPv4、IPv6 和 MPLS。每条链路只允许一个 peer。
 
 软件版本为 `1.0.0`，**两端都要使用 AWGE 协议 v2**。该协议与原版 WireGuard、AmneziaWG 不互通。工具使用 `awge` 设备类型和 `/etc/awge/` 配置目录，安装时不会改写已有的 WG 或 AWG 配置。
 
@@ -9,7 +9,7 @@
 在两端准备同一版本的 `awge-dkms` 和 `awge-tools` 包。以下示例适用于 Debian 13 amd64。
 
 ```sh
-sudo apt install "linux-headers-$(uname -r)" ./awge-dkms_1.0.0-1_all.deb ./awge-tools_1.0.0-1_amd64.deb
+sudo apt install "linux-headers-$(uname -r)" ./awge-dkms_1.0.0-2_all.deb ./awge-tools_1.0.0-2_amd64.deb
 sudo modprobe awge
 awge --version
 ```
@@ -42,10 +42,9 @@ Table = off
 [Peer]
 PublicKey = <B 的公钥>
 Endpoint = [2001:db8:1::2]:51820
-AllowedIPs = 10.0.1.2/32
 ```
 
-在 B 上使用 B 的私钥和 A 的公钥，`Address` 改为 `10.0.1.2/30`，`AllowedIPs` 改为 `10.0.1.1/32`，`Endpoint` 填 A 的实际地址。若 B 被动等待 A 发起握手，B 可以省略 `Endpoint`。两端均需允许相应 UDP 流量。
+在 B 上使用 B 的私钥和 A 的公钥，`Address` 改为 `10.0.1.2/30`，`Endpoint` 填 A 的实际地址。若 B 被动等待 A 发起握手，B 可以省略 `Endpoint`。两端均需允许相应 UDP 流量。
 
 两端各运行一次以下命令，然后在 A 上用 `ping 10.0.1.2` 验证链路。
 
@@ -54,9 +53,9 @@ sudo awge-quick up awge0
 sudo awge show awge0
 ```
 
-- `Table = off` 让 Linux 保留直连路由，其他路由由管理员或路由协议配置。省略此项时，`awge-quick` 会从 `AllowedIPs` 推导路由。
-- 裸 IP 入站会校验源地址。若对端还会转发其他网段的裸 IP 报文，把相应源前缀加入 `AllowedIPs`。出站由 Linux 路由选择接口。
-- MPLS 由 Linux 标签表转发，标签内的 IP 不经过 `AllowedIPs` 校验。仅对可信邻居启用 MPLS 输入。参见[两节点 MPLS 示例和报文格式](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module#两节点-mpls-示例)。
+- 示例使用直连路由，`Table = off` 时可以省略 `AllowedIPs`。若要由 `awge-quick` 自动添加远端网段的路由，移除 `Table = off` 并在 `[Peer]` 中设置 `AllowedIPs`。
+- **`AllowedIPs` 不过滤流量。** 自 `awge-dkms` 的 `1.0.0-2` 修订版起，已认证的 peer 可以发送任意内层协议和源地址。只更新工具不会改变收包行为。升级时请在两端重新加载新内核模块，按需在 Linux 侧配置过滤规则。
+- Linux 负责处理和转发收到的协议。MPLS 使用内核标签表，参见[两节点 MPLS 示例和报文格式](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module#两节点-mpls-示例)。
 - 自动 MTU 取外层 MTU 减去 `84 + S4`，预留 IPv6 外层开销。路径 MTU 为 1500 且 `S4 = 0` 时，接口 MTU 为 1416，可承载 1400 字节 IP 报文和四层 MPLS 标签。显式指定 `MTU` 会覆盖自动计算。
 
 手动关闭可运行 `sudo awge-quick down awge0`。如需由 systemd 管理，先关闭手动启动的接口，再运行 `sudo systemctl enable --now awge-quick@awge0`。仅修改 peer 配置时可用 `sudo systemctl reload awge-quick@awge0`，地址、路由和 MTU 的变化需要重新启动接口。
