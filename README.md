@@ -68,6 +68,20 @@ To bring the interface down manually, run `sudo awge-quick down awge0`. To switc
 There are no dependencies other than a good C compiler and a sane libc.
 The build target is `wg`. On Linux, `make install` installs it as `awge` together with the optional `awge-quick` script.
 
+## CI and releases
+
+The [Packages workflow](.github/workflows/packages.yml) builds and tests
+`awge-tools` on Debian 13 amd64. It also builds the Ubuntu, Alpine and
+Windows ZIP archives. Branch pushes, pull requests and manual runs only
+upload Actions artifacts.
+
+Pushing a **new** tag matching the upstream or full Debian version in
+`debian/changelog` publishes the `.deb`, ZIP archives and their `.sha256`
+files together on [GitHub Releases](https://github.com/pppwaw/amneziawg-enhanced-tools/releases)
+after all builds pass. For example, version `1.0.0-2` accepts `v1.0.0` or
+`v1.0.0-2`. Existing releases are left intact. Verify the downloaded
+Debian package with `sha256sum -c awge-tools_*.deb.sha256`.
+
 ## Installing
 
     # make install
