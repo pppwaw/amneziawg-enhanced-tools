@@ -1,12 +1,12 @@
-# AmneziaWG Enhanced · Linux 配置工具
+# AmneziaWG Enhanced · Linux configuration tools
 
-`awge` 管理密钥、peer 和隧道参数，`awge-quick` 管理接口、地址、MTU 和路由。配套的 [AWGE 内核模块](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module) 按 Linux 协议号传输三层报文，包括 IPv4、IPv6 和 MPLS。每条链路只允许一个 peer。
+`awge` manages keys, peers and tunnel settings. `awge-quick` manages interfaces, addresses, MTU and routes. The [AWGE kernel module](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module) carries IPv4, IPv6, MPLS and other Layer 3 traffic while preserving each packet's Linux protocol identifier. Each `awge` interface supports at most one peer.
 
-软件版本为 `1.0.0`，**两端都要使用 AWGE 协议 v2**。该协议与原版 WireGuard、AmneziaWG 不互通。工具使用 `awge` 设备类型和 `/etc/awge/` 配置目录，安装时不会改写已有的 WG 或 AWG 配置。
+Release `1.0.0` requires **AWGE protocol v2 on both ends**. This protocol is incompatible with standard WireGuard and AmneziaWG. The tools use the `awge` device type and store configuration files in `/etc/awge/`. Installation leaves existing WireGuard and AmneziaWG configurations untouched.
 
-## Debian 安装
+## Debian installation
 
-在两端准备同一版本的 `awge-dkms` 和 `awge-tools` 包。以下示例适用于 Debian 13 amd64。
+Download matching versions of [awge-dkms](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module/releases/tag/v1.0.0) and [awge-tools](https://github.com/pppwaw/amneziawg-enhanced-tools/releases/tag/v1.0.0) on both routers. On Debian 13 amd64, run the following commands from the directory containing both packages.
 
 ```sh
 sudo apt install "linux-headers-$(uname -r)" ./awge-dkms_1.0.0-2_all.deb ./awge-tools_1.0.0-2_amd64.deb
@@ -14,51 +14,51 @@ sudo modprobe awge
 awge --version
 ```
 
-在其他架构或使用较旧 glibc 的发行版上，可在目标系统重新构建工具包。在本仓库根目录运行以下命令，生成的包位于上一级目录。
+For other architectures or distributions with an older glibc, rebuild the tools package on the target system. Run the following commands from the repository root. The package appears in the parent directory.
 
 ```sh
 sudo apt install build-essential debhelper pkgconf
 dpkg-buildpackage -b -us -uc
 ```
 
-## 配置点对点链路
+## Point-to-point configuration
 
-在两端各自的空目录生成独立密钥。只交换 `public.key`。
+On each router, generate a separate key pair in an empty directory. Exchange only the `public.key` files.
 
 ```sh
 umask 077
 awge genkey | tee private.key | awge pubkey > public.key
 ```
 
-在 A 上创建 `/etc/awge/awge0.conf`，权限设为 `0600`。将占位符替换为相应密钥和可达的对端地址。
+On router A, create `/etc/awge/awge0.conf` with permissions `0600`. Replace the key placeholders with the corresponding keys and the example endpoint with router B's reachable address and UDP port.
 
 ```ini
 [Interface]
-PrivateKey = <A 的私钥>
+PrivateKey = <A_PRIVATE_KEY>
 Address = 10.0.1.1/30
 ListenPort = 51820
 Table = off
 
 [Peer]
-PublicKey = <B 的公钥>
+PublicKey = <B_PUBLIC_KEY>
 Endpoint = [2001:db8:1::2]:51820
 ```
 
-在 B 上使用 B 的私钥和 A 的公钥，`Address` 改为 `10.0.1.2/30`，`Endpoint` 填 A 的实际地址。若 B 被动等待 A 发起握手，B 可以省略 `Endpoint`。两端均需允许相应 UDP 流量。
+On router B, use B's private key and A's public key. Set `Address` to `10.0.1.2/30` and `Endpoint` to A's reachable address and UDP port. You can omit `Endpoint` on B if B waits for A to initiate the handshake. Allow the corresponding UDP traffic on both routers.
 
-两端各运行一次以下命令，然后在 A 上用 `ping 10.0.1.2` 验证链路。
+Run the following commands on both routers, then run `ping 10.0.1.2` on A to verify the link.
 
 ```sh
 sudo awge-quick up awge0
 sudo awge show awge0
 ```
 
-- 示例使用直连路由，`Table = off` 时可以省略 `AllowedIPs`。若要由 `awge-quick` 自动添加远端网段的路由，移除 `Table = off` 并在 `[Peer]` 中设置 `AllowedIPs`。
-- **`AllowedIPs` 不过滤流量。** 自 `awge-dkms` 的 `1.0.0-2` 修订版起，已认证的 peer 可以发送任意内层协议和源地址。只更新工具不会改变收包行为。升级时请在两端重新加载新内核模块，按需在 Linux 侧配置过滤规则。
-- Linux 负责处理和转发收到的协议。MPLS 使用内核标签表，参见[两节点 MPLS 示例和报文格式](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module#两节点-mpls-示例)。
-- 自动 MTU 取外层 MTU 减去 `84 + S4`，预留 IPv6 外层开销。路径 MTU 为 1500 且 `S4 = 0` 时，接口 MTU 为 1416，可承载 1400 字节 IP 报文和四层 MPLS 标签。显式指定 `MTU` 会覆盖自动计算。
+- This example uses a directly connected route. With `Table = off`, you can omit `AllowedIPs`. To have `awge-quick` add routes to remote networks, remove `Table = off` and set `AllowedIPs` in the `[Peer]` section.
+- **`AllowedIPs` does not filter traffic.** Starting with `awge-dkms` revision `1.0.0-2`, an authenticated peer can send packets with any inner protocol and source address. Upgrading the tools alone leaves the receive behavior unchanged. Reload the new kernel module on both routers after upgrading and configure Linux filtering rules as needed.
+- Linux handles packet processing and forwarding. MPLS uses the kernel label table. See the [two-node MPLS example](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module#two-node-mpls-example) and [packet format](https://github.com/pppwaw/amneziawg-enhanced-linux-kernel-module#packet-format-and-mtu).
+- `awge-quick` subtracts `84 + S4` bytes from the outer MTU to allow for IPv6 encapsulation. With a path MTU of 1500 and `S4 = 0`, the interface MTU is 1416, enough for a 1400-byte IP packet and four MPLS labels. Setting `MTU` explicitly overrides this calculation.
 
-手动关闭可运行 `sudo awge-quick down awge0`。如需由 systemd 管理，先关闭手动启动的接口，再运行 `sudo systemctl enable --now awge-quick@awge0`。仅修改 peer 配置时可用 `sudo systemctl reload awge-quick@awge0`，地址、路由和 MTU 的变化需要重新启动接口。
+To bring the interface down manually, run `sudo awge-quick down awge0`. To switch to systemd, first bring down the manually started interface, then run `sudo systemctl enable --now awge-quick@awge0`. If only the peer settings change, run `sudo systemctl reload awge-quick@awge0`. Restart the interface after changing addresses, routes or the MTU.
 
 ## Building
 
@@ -119,7 +119,7 @@ not setting these variables and relying on the auto-detection. However, if
 you're writing a package for a distro, you'll want to explicitly set these,
 depending on what you want.
 
-已有内核模块时，可用 `sudo ip link add awge0 type awge` 和 `sudo awge setconf awge0 /path/to/awge.conf` 手工管理接口。`setconf` 仅接受隧道参数，`Address`、`Table` 和 `MTU` 等选项由 `awge-quick` 处理。完整用法见 [awge(8)](src/man/wg.8) 和 [awge-quick(8)](src/man/wg-quick.8)。
+With the kernel module installed, you can manage the interface manually with `sudo ip link add awge0 type awge` and `sudo awge setconf awge0 /path/to/awge.conf`. The `setconf` command accepts only tunnel settings. Options such as `Address`, `Table` and `MTU` belong to `awge-quick`. See [awge(8)](src/man/wg.8) and [awge-quick(8)](src/man/wg-quick.8) for details.
 
 ## `contrib/`
 
